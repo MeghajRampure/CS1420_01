@@ -44,8 +44,9 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 	 * Create a new TrackEditor with the default configuration.
 	 *
 	 * @param trackNumber assigned to this track in the MIDI system
+	 * @param songLength for sequencing note events
+	 * @param events the audio events for this track
 	 * @param synth for making sounds
-	 * @param songLength for sequencing note events as well
 	 */
 	public TrackEditor(int trackNumber, int songLength, ArrayList<AudioEvent> events, SimpleSynthesizer synth) {
 		columns = songLength;
@@ -107,12 +108,13 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 	 * @param g -- graphics context onto which we can draw
 	 */
 	public void paintComponent(Graphics g) {
+		super.paintComponent(g);
 
 		/*
 		 * These should be a very light color so that other colors can be easily seen.
 		 * To make a light color, set red, green, and blue components to all be between 230 and 255.
 		 * The volume stays constant between volume events, so follow the procedure described here.
-		*/
+		 */
 		int previousVolume = 100; // the volume begins with value 100 by default
 		int previousTime = 0; // the beginning of the song
 		for (AudioEvent event : events) {
@@ -241,11 +243,21 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 
 	} // end of paintComponent
 
+	/**
+	 * Responds when the mouse is clicked.
+	 *
+	 * @param e the mouse event
+	 */
 	@Override
 	public void mouseClicked(MouseEvent e) {
-		
+
 	}
 
+	/**
+	 * Responds when a mouse button is pressed.
+	 *
+	 * @param event the mouse event
+	 */
 	@Override
 	public void mousePressed(MouseEvent event) {
 		if (event.getButton() == MouseEvent.BUTTON1) {
@@ -279,6 +291,11 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 		}
 	}
 
+	/**
+	 * Responds when a mouse button is released.
+	 *
+	 * @param event the mouse event
+	 */
 	@Override
 	public void mouseReleased(MouseEvent event) {
 		if (drawing) {
@@ -342,27 +359,45 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 
 	}
 
+	/**
+	 * Responds when the mouse is dragged.
+	 *
+	 * @param e the mouse event
+	 */
 	@Override
 	public void mouseDragged(MouseEvent e) {
 
 	}
 
+	/**
+	 * Responds when the mouse is moved.
+	 *
+	 * @param event the mouse event
+	 */
 	@Override
 	public void mouseMoved(MouseEvent event) {
 		// Nothing needs to happen here.
 	}
 
+	/**
+	 * Responds when the mouse enters the component.
+	 *
+	 * @param event the mouse event
+	 */
 	@Override
 	public void mouseEntered(MouseEvent event) {
 		// Nothing needs to happen here.
 	}
 
+	/**
+	 * Responds when the mouse exits the component.
+	 *
+	 * @param event the mouse event
+	 */
 	@Override
 	public void mouseExited(MouseEvent event) {
 		// Nothing needs to happen here.
 	}
-
-
 
 
 
