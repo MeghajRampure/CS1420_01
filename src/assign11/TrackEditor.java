@@ -45,7 +45,7 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 	 *
 	 * @param trackNumber assigned to this track in the MIDI system
 	 * @param synth for making sounds
-	 * @param songLength for sequencing note events
+	 * @param songLength for sequencing note events as well
 	 */
 	public TrackEditor(int trackNumber, int songLength, ArrayList<AudioEvent> events, SimpleSynthesizer synth) {
 		columns = songLength;
