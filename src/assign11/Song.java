@@ -7,7 +7,7 @@ import java.util.Collections;
  * A Song is made of 10 tracks that contain AudioEvents.
  *
  * @author CS 1420 course staff and Meghaj Rampure
- * @version November 12, 2026
+ * @version Dec 3, 2026
  */
 public class Song {
     // Each track is represented by an ArrayList of AudioEvents.
@@ -60,7 +60,8 @@ public class Song {
 
         NoteEvent event = new NoteEvent(time, trackNumber, duration, pitch);
         tracks[trackNumber].add(event);
-        Collections.sort(tracks[trackNumber]);	}
+        Collections.sort(tracks[trackNumber]);
+    }
 
     /**
      * Add one VolumeEvent to the specified track.
@@ -118,11 +119,6 @@ public class Song {
 
         return tracks[trackNumber];
     }
-
-    //////////////////////////////////////////////////////////////////////
-    // The methods below are complete. Do not modify them.
-    // They will be used in the next stages of the project.
-    //////////////////////////////////////////////////////////////////////
 
     /**
      * Get the playing speed of the song.
@@ -184,7 +180,6 @@ public class Song {
      */
     public void play() {
         stop();
-        ArrayList<AudioEvent>[] tracks = (ArrayList<AudioEvent>[]) new ArrayList[10];
         timer.scheduleEvents(tracks, tempo, songLength);
     }
 

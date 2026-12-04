@@ -15,11 +15,11 @@ import javax.swing.JPanel;
  * note events or volume changes in a track.
  *
  * @author CS 1420 course staff and Meghaj Rampure
- * @version Dec 1, 2026
+ * @version Dec 3, 2026
  */
 public class TrackEditor extends JPanel implements MouseListener, MouseMotionListener {
 
-	public static enum Mode{NOTE, VOLUME, COPY};
+	public static enum Mode { NOTE, VOLUME, COPY };
 	private Mode mode;
 
 	private int trackNumber;
@@ -49,18 +49,17 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 	 * @param synth for making sounds
 	 */
 	public TrackEditor(int trackNumber, int songLength, ArrayList<AudioEvent> events, SimpleSynthesizer synth) {
-		columns = songLength;
+		columns = Math.max(1, songLength);
 		rows = highestPitch - lowestPitch + 1;
 
 		this.trackNumber = trackNumber;
 		this.synth = synth;
-		this.events = events;
+		this.events = (events != null) ? events : new ArrayList<AudioEvent>();
 		notesToCopy = new ArrayList<NoteEvent>();
 		drawing = false;
 		mode = Mode.NOTE;
 
 		setBackground(Color.WHITE);
-
 
 		addMouseListener(this);
 		addMouseMotionListener(this);
@@ -80,9 +79,7 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 	 * @param songLength in ticks
 	 */
 	public void setSongLength(int songLength) {
-		columns = songLength;
-		if (columns < 1)
-			columns = 1;
+		columns = Math.max(1, songLength);
 		repaint();
 	}
 
@@ -99,24 +96,17 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 
 	/**
 	 * This method is called by the system when a component needs to be painted.
-	 * Which can be at one of three times: --when the component first appears --when
-	 * the size of the component changes (including resizing by the user) --when
-	 * repaint() is called
-	 *
-	 * Partially overrides the paintComponent method of JPanel.
 	 *
 	 * @param g -- graphics context onto which we can draw
 	 */
+	@Override
 	public void paintComponent(Graphics g) {
 		super.paintComponent(g);
 
-		/*
-		 * These should be a very light color so that other colors can be easily seen.
-		 * To make a light color, set red, green, and blue components to all be between 230 and 255.
-		 * The volume stays constant between volume events, so follow the procedure described here.
-		 */
+		// Draw volume bars in a very light color (RGB 230-255)
+		g.setColor(new Color(235, 242, 255));
 		int previousVolume = 100; // the volume begins with value 100 by default
-		int previousTime = 0; // the beginning of the song
+		int previousTime = 0;     // the beginning of the song
 		for (AudioEvent event : events) {
 			if (event instanceof VolumeEvent) {
 				VolumeEvent volumeEvent = (VolumeEvent) event;
@@ -126,47 +116,45 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 				int top = rowToPixel(volumeToRow(previousVolume));
 				int bottom = getHeight();
 
-				g.fillRect(left, top, right - left, bottom - top);
+				if (right > left) {
+					g.fillRect(left, top, right - left, bottom - top);
+				}
 
 				previousVolume = volumeEvent.getValue();
 				previousTime = volumeEvent.getTime();
 			}
 		}
-		// TODO Draw one more rectangle for the last volume event. Use the instructions for the
+
+		// Draw one more rectangle for the last volume event extending to the right edge
 		int left = colToPixel(previousTime);
 		int right = getWidth();
 		int top = rowToPixel(volumeToRow(previousVolume));
+		if (right > left) {
+			g.fillRect(left, top, right - left, getHeight() - top);
+		}
 
-		g.fillRect(left, top, right - left, getHeight() - top);
-
-
-		// TODO Draw the grid using a different, darker color (black is a good choice for this)
+		// Draw the grid lines
 		g.setColor(Color.BLACK);
-
 		for (int row = 0; row <= rows; row++) {
 			int y = rowToPixel(row);
 			g.drawLine(0, y, getWidth(), y);
 		}
-
 		for (int col = 0; col <= columns; col++) {
 			int x = colToPixel(col);
 			g.drawLine(x, 0, x, getHeight());
 		}
 
-
-		// TODO Draw some thicker lines every few rows to make it easier to use.
+		// Draw thicker horizontal lines every 12 rows (1 octave)
 		for (int row = 0; row <= rows; row += 12) {
 			int y = rowToPixel(row);
 			g.fillRect(0, y, getWidth(), 2);
 		}
 
-
-		// TODO Draw some thicker lines every few columns to make it easier to use.
+		// Draw thicker vertical lines every 4 columns
 		for (int col = 0; col <= columns; col += 4) {
 			int x = colToPixel(col);
 			g.fillRect(x, 0, 2, getHeight());
 		}
-
 
 		// Draw preview only if something is currently being drawn by the mouse
 		if (drawing) {
@@ -206,51 +194,69 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 			}
 		}
 
-
-		// Draw note events
+		// Draw committed note events
 		g.setColor(new Color(70, 130, 220));
-
 		for (AudioEvent event : events) {
 			if (event instanceof NoteEvent) {
 				NoteEvent note = (NoteEvent) event;
 
-				int x = colToPixel(note.getTime());
-				int y = rowToPixel(pitchToRow(note.getPitch()));
-				int width = colToPixel(note.getTime() + note.getDuration()) - x;
-				int height = rowToPixel(pitchToRow(note.getPitch()) + 1) - y;
-
-				g.fillRect(x, y, width, height);
-			}
-		}
-
-		for(AudioEvent event : events) {
-			if(event instanceof NoteEvent) {
-				NoteEvent note = (NoteEvent)event;
-				g.setColor(Color.BLUE);
-
 				int row = pitchToRow(note.getPitch());
-				int column = note.getTime();
-
-				int x = colToPixel(column);
+				int x = colToPixel(note.getTime());
 				int y = rowToPixel(row);
-				int width = colToPixel(column + note.getDuration()) - x;
-				int height = getHeight() / rows;
+				int width = colToPixel(note.getTime() + note.getDuration()) - x;
+				int height = rowToPixel(row + 1) - y;
 
 				g.fillRect(x, y, width, height);
-
 			}
 		}
-
-	} // end of paintComponent
+	}
 
 	/**
-	 * Responds when the mouse is clicked.
+	 * Responds when a non-left mouse button is clicked (deletes notes or pastes copied notes).
 	 *
 	 * @param e the mouse event
 	 */
 	@Override
 	public void mouseClicked(MouseEvent e) {
+		if (e.getButton() == MouseEvent.BUTTON1)
+			return;
 
+		int clickRow = clampRow(pixelToRow(e.getY()));
+		int clickCol = clampCol(pixelToCol(e.getX()));
+
+		if (mode == Mode.NOTE) {
+			int targetPitch = rowToPitch(clickRow);
+			for (int i = 0; i < events.size(); i++) {
+				if (events.get(i) instanceof NoteEvent) {
+					NoteEvent note = (NoteEvent) events.get(i);
+					if (note.getTime() <= clickCol && clickCol < note.getTime() + note.getDuration()
+							&& note.getPitch() == targetPitch) {
+						events.remove(i);
+						break;
+					}
+				}
+			}
+			repaint();
+		}
+		else if (mode == Mode.COPY) {
+			int timeOffset = clickCol - copyFromColumn;
+			int pitchOffset = rowToPitch(clickRow) - rowToPitch(copyFromRow);
+
+			for (NoteEvent original : notesToCopy) {
+				int newTime = original.getTime() + timeOffset;
+				int newPitch = original.getPitch() + pitchOffset;
+				int newDuration = original.getDuration();
+
+				if (newTime >= 0 && newTime < columns && newPitch >= lowestPitch && newPitch <= highestPitch) {
+					if (newTime + newDuration > columns) {
+						newDuration = columns - newTime;
+					}
+					events.add(new NoteEvent(newTime, trackNumber, newDuration, newPitch));
+				}
+			}
+			Collections.sort(events);
+			repaint();
+		}
 	}
 
 	/**
@@ -263,13 +269,8 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 		if (event.getButton() == MouseEvent.BUTTON1) {
 			drawing = true;
 
-			currentRow = pixelToRow(event.getY());
-			currentColumn = pixelToCol(event.getX());
-
-			if (currentRow >= rows)
-				currentRow = rows - 1;
-			if (currentColumn >= columns)
-				currentColumn = columns - 1;
+			currentRow = clampRow(pixelToRow(event.getY()));
+			currentColumn = clampCol(pixelToCol(event.getX()));
 
 			if (mode == Mode.NOTE) {
 				noteDuration = 1;
@@ -300,16 +301,15 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 	public void mouseReleased(MouseEvent event) {
 		if (drawing) {
 			if (mode == Mode.NOTE) {
-				synth.noteOff(trackNumber, rowToPitch(currentRow));
+				int pitch = rowToPitch(currentRow);
+				synth.noteOff(trackNumber, pitch);
 
-				if (noteDuration > 0) {
-					NoteEvent note = new NoteEvent(
-							currentColumn, trackNumber, noteDuration,
-							rowToPitch(currentRow)
-					);
-					events.add(note);
-					Collections.sort(events);
-				}
+				int safeDuration = Math.max(1, Math.min(noteDuration, columns - currentColumn));
+				NoteEvent note = new NoteEvent(
+						currentColumn, trackNumber, safeDuration, pitch
+				);
+				events.add(note);
+				Collections.sort(events);
 			}
 			else if (mode == Mode.VOLUME) {
 				synth.noteOff(trackNumber, 60);
@@ -323,20 +323,10 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 			else if (mode == Mode.COPY) {
 				notesToCopy.clear();
 
-				int firstRow = copyFromRow;
-				int lastRow = copyToRow;
-				int firstColumn = copyFromColumn;
-				int lastColumn = copyToColumn;
-
-				if (firstRow > lastRow) {
-					firstRow = copyToRow;
-					lastRow = copyFromRow;
-				}
-
-				if (firstColumn > lastColumn) {
-					firstColumn = copyToColumn;
-					lastColumn = copyFromColumn;
-				}
+				int firstRow = Math.min(copyFromRow, copyToRow);
+				int lastRow = Math.max(copyFromRow, copyToRow);
+				int firstColumn = Math.min(copyFromColumn, copyToColumn);
+				int lastColumn = Math.max(copyFromColumn, copyToColumn);
 
 				for (AudioEvent audioEvent : events) {
 					if (audioEvent instanceof NoteEvent) {
@@ -354,138 +344,113 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 
 			drawing = false;
 			repaint();
-
 		}
-
 	}
 
 	/**
-	 * Responds when the mouse is dragged.
+	 * Responds when the mouse is dragged to adjust note duration/pitch, volume, or copy bounds.
 	 *
 	 * @param e the mouse event
 	 */
 	@Override
 	public void mouseDragged(MouseEvent e) {
+		if (!drawing)
+			return;
 
+		int mouseRow = clampRow(pixelToRow(e.getY()));
+		int mouseCol = clampCol(pixelToCol(e.getX()));
+
+		if (mode == Mode.NOTE) {
+			noteDuration = Math.max(1, mouseCol - currentColumn + 1);
+			if (mouseRow != currentRow) {
+				synth.noteOff(trackNumber, rowToPitch(currentRow));
+				synth.noteOn(trackNumber, rowToPitch(mouseRow));
+				currentRow = mouseRow;
+			}
+		}
+		else if (mode == Mode.VOLUME) {
+			if (mouseRow != currentRow) {
+				synth.setVolume(trackNumber, rowToVolume(mouseRow));
+				synth.noteOn(trackNumber, 60);
+				currentRow = mouseRow;
+			}
+		}
+		else if (mode == Mode.COPY) {
+			copyToRow = mouseRow;
+			copyToColumn = mouseCol;
+		}
+
+		repaint();
 	}
 
-	/**
-	 * Responds when the mouse is moved.
-	 *
-	 * @param event the mouse event
-	 */
 	@Override
 	public void mouseMoved(MouseEvent event) {
-		// Nothing needs to happen here.
 	}
 
-	/**
-	 * Responds when the mouse enters the component.
-	 *
-	 * @param event the mouse event
-	 */
 	@Override
 	public void mouseEntered(MouseEvent event) {
-		// Nothing needs to happen here.
 	}
 
-	/**
-	 * Responds when the mouse exits the component.
-	 *
-	 * @param event the mouse event
-	 */
 	@Override
 	public void mouseExited(MouseEvent event) {
-		// Nothing needs to happen here.
 	}
-
-
-
 
 	//////////////////////////////////////////////////////////////////////
 	// Private helper methods
 	//////////////////////////////////////////////////////////////////////
 
-	/**
-	 * Convert a row index in the grid to a pitch number.
-	 *
-	 * @param rowNumber - to convert
-	 * @return pitch corresponding to that row
-	 */
+	private int clampRow(int row) {
+		if (row < 0)
+			return 0;
+		if (row >= rows)
+			return rows - 1;
+		return row;
+	}
+
+	private int clampCol(int col) {
+		if (col < 0)
+			return 0;
+		if (col >= columns)
+			return columns - 1;
+		return col;
+	}
+
 	private int rowToPitch(int rowNumber) {
 		return highestPitch - rowNumber;
 	}
 
-	/**
-	 * Convert a pitch number to a row index in the grid.
-	 *
-	 * @param pitch - to convert
-	 * @return row index corresponding to that pitch
-	 */
 	private int pitchToRow(int pitch) {
 		return highestPitch - pitch;
 	}
 
-	/**
-	 *  Convert a row index in the grid to a volume value.
-	 *
-	 * @param rowNumber - to convert
-	 * @return volume value corresponding to that row
-	 */
 	private int rowToVolume(int rowNumber) {
-		return 127 - rowNumber * 127 / rows;
+		int vol = 127 - rowNumber * 127 / rows;
+		return Math.max(0, Math.min(127, vol));
 	}
 
-	/**
-	 * Convert a volume value to a row index in the grid.
-	 *
-	 * @param volume - to convert
-	 * @return row index corresponding to that volume
-	 */
 	private int volumeToRow(int volume) {
 		return rows - volume * rows / 127;
 	}
 
-	/**
-	 * Converts a row index to pixel y value of the TOP edge of the row.
-	 *
-	 * @param row - index
-	 * @return pixel y value of the top edge
-	 */
 	private int rowToPixel(int row) {
 		return row * getHeight() / rows;
 	}
 
-	/**
-	 * Converts a column index to pixel x value of the LEFT edge of the column.
-	 *
-	 * @param col - column index
-	 * @return pixel x value of the left side
-	 */
 	private int colToPixel(int col) {
 		return col * getWidth() / columns;
 	}
 
-	/**
-	 * Converts a pixel y value to a row index.
-	 *
-	 * @param pixelY - pixel y value
-	 * @return index of row containing that pixel
-	 */
 	private int pixelToRow(int pixelY) {
+		if (getHeight() <= 0)
+			return 0;
 		return rows * pixelY / getHeight();
 	}
 
-	/**
-	 * Converts a pixel x value to a column index.
-	 *
-	 * @param pixelX - pixel x value
-	 * @return index of column containing that pixel
-	 */
 	private int pixelToCol(int pixelX) {
+		if (getWidth() <= 0)
+			return 0;
 		return columns * pixelX / getWidth();
 	}
 
-	// Required by a serializable class (ignore for now)
 	private static final long serialVersionUID = 1L;
 }

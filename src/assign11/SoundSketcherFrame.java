@@ -21,7 +21,7 @@ import javax.swing.event.ChangeListener;
  * The main window for the SoundSketcher application.
  *
  * @author Meghaj Rampure
- * @version November 19, 2026
+ * @version Dec 3, 2026
  */
 public class SoundSketcherFrame extends JFrame
         implements ActionListener, ChangeListener {
@@ -39,9 +39,8 @@ public class SoundSketcherFrame extends JFrame
     private JTabbedPane tabbedPane;
 
     /**
-     * Constructs the main window for application.
+     * Constructs the main window for the application.
      * Initializes the song, track panels, and GUI components.
-     * Sets up the layout doe the users
      */
     public SoundSketcherFrame() {
         song = new Song(DEFAULT_TEMPO, DEFAULT_SONG_LENGTH);
@@ -58,7 +57,7 @@ public class SoundSketcherFrame extends JFrame
         playButton.addActionListener(this);
         controlsPanel.add(playButton);
 
-        loopButton = new JToggleButton("Loop");
+        loopButton = new JToggleButton("Loop: Off");
         loopButton.addActionListener(this);
         controlsPanel.add(loopButton);
 
@@ -106,7 +105,7 @@ public class SoundSketcherFrame extends JFrame
     }
 
     /**
-     * This is for the clicks and loops in the app
+     * Handles Play/Pause and Loop toggle button clicks.
      *
      * @param event the action event
      */
@@ -115,20 +114,25 @@ public class SoundSketcherFrame extends JFrame
         if (event.getSource() == playButton) {
             if (playButton.isSelected()) {
                 song.play();
-                playButton.setText("Stop");
+                playButton.setText("Pause");
             } else {
                 song.stop();
                 playButton.setText("Play");
             }
         }
-
-        if (event.getSource() == loopButton) {
-            song.enableLoop(loopButton.isSelected());
+        else if (event.getSource() == loopButton) {
+            if (loopButton.isSelected()) {
+                song.enableLoop(true);
+                loopButton.setText("Loop: On");
+            } else {
+                song.enableLoop(false);
+                loopButton.setText("Loop: Off");
+            }
         }
     }
 
     /**
-     * This is to handle changes in the tempo slider and length spinner.
+     * Handles changes in the tempo slider and length spinner.
      *
      * @param event the change event
      */
@@ -137,8 +141,7 @@ public class SoundSketcherFrame extends JFrame
         if (event.getSource() == tempoSlider) {
             song.setTempo(tempoSlider.getValue());
         }
-
-        if (event.getSource() == lengthSpinner) {
+        else if (event.getSource() == lengthSpinner) {
             int newLength = (Integer) lengthSpinner.getValue();
 
             song.setSongLength(newLength);
@@ -148,4 +151,6 @@ public class SoundSketcherFrame extends JFrame
             }
         }
     }
+
+    private static final long serialVersionUID = 1L;
 }
