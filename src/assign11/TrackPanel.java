@@ -1,4 +1,3 @@
-
 package assign11;
 
 import java.awt.BorderLayout;
@@ -8,7 +7,6 @@ import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.Vector;
 
-import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -17,10 +15,10 @@ import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 
 /**
- * Contains controls and editor for one song track.
+ * A TrackPanel displays the controls and interactive TrackEditor for a single track.
  *
- * @author Meghaj Rampure
- * @version November 19, 2026
+ * @author CS 1420 course staff and Meghaj Rampure
+ * @version Dec 3, 2026
  */
 public class TrackPanel extends JPanel implements ActionListener {
 
@@ -30,80 +28,75 @@ public class TrackPanel extends JPanel implements ActionListener {
 
     private JComboBox<String> instrumentBox;
     private JToggleButton muteButton;
-    private JToggleButton noteButton;
-    private JToggleButton volumeButton;
-    private JToggleButton copyButton;
+    private JToggleButton noteModeButton;
+    private JToggleButton volumeModeButton;
+    private JToggleButton copyModeButton;
+    private JToggleButton deleteModeButton;
     private JButton clearButton;
 
     /**
-     * Constructs a panel for one track.
+     * Constructs a TrackPanel for the specified track.
      *
-     * @param trackNumber the number of this track
-     * @param songLength the duration of the song
-     * @param events all audio events for this track
-     * @param synth the synthesizer
+     * @param trackNumber assigned to this track
+     * @param songLength in ticks
+     * @param events the audio events for this track
+     * @param synth the synthesizer for playback
      */
-    public TrackPanel(int trackNumber, int songLength,
-                      ArrayList<AudioEvent> events, SimpleSynthesizer synth) {
-
+    public TrackPanel(int trackNumber, int songLength, ArrayList<AudioEvent> events, SimpleSynthesizer synth) {
         this.trackNumber = trackNumber;
         this.synth = synth;
 
         setLayout(new BorderLayout());
 
-        // Create the instrument selector.
-        JPanel controlsPanel = new JPanel(new FlowLayout());
+        JPanel topPanel = new JPanel(new FlowLayout());
 
-        controlsPanel.add(new JLabel("Instrument:"));
-
-        instrumentBox = new JComboBox<String>(
-                new Vector<String>(synth.getInstrumentNames()));
+        topPanel.add(new JLabel("Instrument:"));
+        instrumentBox = new JComboBox<String>(new Vector<String>(synth.getInstrumentNames()));
         instrumentBox.addActionListener(this);
-        controlsPanel.add(instrumentBox);
+        topPanel.add(instrumentBox);
 
-        // Create the mute button.
         muteButton = new JToggleButton("Mute");
         muteButton.addActionListener(this);
-        controlsPanel.add(muteButton);
+        topPanel.add(muteButton);
 
-        // Create the editing mode buttons.
-        noteButton = new JToggleButton("Notes");
-        volumeButton = new JToggleButton("Volume");
-        copyButton = new JToggleButton("Copy/Paste");
+        noteModeButton = new JToggleButton("Note Mode");
+        noteModeButton.setSelected(true);
+        noteModeButton.addActionListener(this);
+
+        volumeModeButton = new JToggleButton("Volume Mode");
+        volumeModeButton.addActionListener(this);
+
+        copyModeButton = new JToggleButton("Copy/Paste Mode");
+        copyModeButton.addActionListener(this);
+
+        deleteModeButton = new JToggleButton("Delete Mode");
+        deleteModeButton.addActionListener(this);
 
         ButtonGroup modeGroup = new ButtonGroup();
-        modeGroup.add(noteButton);
-        modeGroup.add(volumeButton);
-        modeGroup.add(copyButton);
+        modeGroup.add(noteModeButton);
+        modeGroup.add(volumeModeButton);
+        modeGroup.add(copyModeButton);
+        modeGroup.add(deleteModeButton);
 
-        noteButton.setSelected(true);
+        topPanel.add(noteModeButton);
+        topPanel.add(volumeModeButton);
+        topPanel.add(copyModeButton);
+        topPanel.add(deleteModeButton);
 
-        noteButton.addActionListener(this);
-        volumeButton.addActionListener(this);
-        copyButton.addActionListener(this);
-
-        controlsPanel.add(noteButton);
-        controlsPanel.add(volumeButton);
-        controlsPanel.add(copyButton);
-
-        // Create the clear button.
-        clearButton = new JButton("Clear Track");
+        clearButton = new JButton("Clear");
         clearButton.addActionListener(this);
-        controlsPanel.add(clearButton);
+        topPanel.add(clearButton);
 
-        add(controlsPanel, BorderLayout.NORTH);
+        add(topPanel, BorderLayout.NORTH);
 
-        // Create the editor for this track.
         editor = new TrackEditor(trackNumber, songLength, events, synth);
         add(editor, BorderLayout.CENTER);
-
-        setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
     }
 
     /**
-     * Sets the instrument used by this track.
+     * Sets the MIDI instrument for this track and updates the combo box.
      *
-     * @param instrument the index of the instrument
+     * @param instrument index of the instrument
      */
     public void setInstrument(int instrument) {
         synth.setInstrument(trackNumber, instrument);
@@ -111,39 +104,45 @@ public class TrackPanel extends JPanel implements ActionListener {
     }
 
     /**
-     * Updates the duration of this track's editor.
+     * Updates the song length displayed in the editor.
      *
-     * @param songLength the new song duration in ticks
+     * @param songLength in ticks
      */
     public void setSongLength(int songLength) {
         editor.setSongLength(songLength);
     }
 
+    /**
+     * Handles button clicks and instrument selection changes.
+     *
+     * @param e the action event
+     */
     @Override
-    public void actionPerformed(ActionEvent event) {
-        if (event.getSource() == muteButton) {
+    public void actionPerformed(ActionEvent e) {
+        Object source = e.getSource();
+
+        if (source == muteButton) {
             synth.setMute(trackNumber, muteButton.isSelected());
         }
-
-        if (event.getSource() == noteButton) {
+        else if (source == noteModeButton) {
             editor.setMode(TrackEditor.Mode.NOTE);
         }
-
-        if (event.getSource() == volumeButton) {
+        else if (source == volumeModeButton) {
             editor.setMode(TrackEditor.Mode.VOLUME);
         }
-
-        if (event.getSource() == copyButton) {
+        else if (source == copyModeButton) {
             editor.setMode(TrackEditor.Mode.COPY);
         }
-
-        if (event.getSource() == clearButton) {
+        else if (source == deleteModeButton) {
+            editor.setMode(TrackEditor.Mode.DELETE);
+        }
+        else if (source == clearButton) {
             editor.clearTrack();
         }
-
-        if (event.getSource() == instrumentBox) {
-            int instrument = instrumentBox.getSelectedIndex();
-            synth.setInstrument(trackNumber, instrument);
+        else if (source == instrumentBox) {
+            synth.setInstrument(trackNumber, instrumentBox.getSelectedIndex());
         }
     }
+
+    private static final long serialVersionUID = 1L;
 }

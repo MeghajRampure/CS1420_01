@@ -11,15 +11,15 @@ import java.util.Collections;
 import javax.swing.JPanel;
 
 /**
- * A TrackEditor is the interactive GUI component for drawing a sequence of
- * note events or volume changes in a track.
+ * A TrackEditor is the interactive GUI component for drawing, copying, or deleting
+ * a sequence of note events or volume changes in a track.
  *
  * @author CS 1420 course staff and Meghaj Rampure
  * @version Dec 3, 2026
  */
 public class TrackEditor extends JPanel implements MouseListener, MouseMotionListener {
 
-	public static enum Mode { NOTE, VOLUME, COPY };
+	public static enum Mode { NOTE, VOLUME, COPY, DELETE };
 	private Mode mode;
 
 	private int trackNumber;
@@ -32,9 +32,9 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 	private int currentRow, currentColumn; // Used by drawing operations
 	private int noteDuration;  // The duration of a note being drawn
 
-	// For defining an area of the grid to copy
-	private int copyFromRow, copyFromColumn; // Top and left of area
-	private int copyToRow, copyToColumn;     // Bottom and right of area
+	// For defining an area of the grid to copy or delete
+	private int selectFromRow, selectFromColumn; // Top and left of area
+	private int selectToRow, selectToColumn;     // Bottom and right of area
 
 	// This pitch range matches a piano. You can change these values if desired.
 	private static final int lowestPitch = 21;
@@ -86,7 +86,7 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 	/**
 	 * Set the editor to the specified mode.
 	 *
-	 * @param mode - either Mode.NOTE, Mode.VOLUME, or Mode.COPY
+	 * @param mode - either Mode.NOTE, Mode.VOLUME, Mode.COPY, or Mode.DELETE
 	 */
 	public void setMode(Mode mode) {
 		this.mode = mode;
@@ -177,13 +177,17 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 
 				g.fillRect(x, y, width, height);
 			}
-			else if (mode == Mode.COPY) {
-				g.setColor(new Color(100, 100, 240, 100));
+			else if (mode == Mode.COPY || mode == Mode.DELETE) {
+				if (mode == Mode.COPY) {
+					g.setColor(new Color(100, 100, 240, 100)); // translucent blue for copy
+				} else {
+					g.setColor(new Color(240, 80, 80, 110));   // translucent red for delete
+				}
 
-				int firstRow = Math.min(copyFromRow, copyToRow);
-				int lastRow = Math.max(copyFromRow, copyToRow);
-				int firstCol = Math.min(copyFromColumn, copyToColumn);
-				int lastCol = Math.max(copyFromColumn, copyToColumn);
+				int firstRow = Math.min(selectFromRow, selectToRow);
+				int lastRow = Math.max(selectFromRow, selectToRow);
+				int firstCol = Math.min(selectFromColumn, selectToColumn);
+				int lastCol = Math.max(selectFromColumn, selectToColumn);
 
 				int x = colToPixel(firstCol);
 				int y = rowToPixel(firstRow);
@@ -239,8 +243,8 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 			repaint();
 		}
 		else if (mode == Mode.COPY) {
-			int timeOffset = clickCol - copyFromColumn;
-			int pitchOffset = rowToPitch(clickRow) - rowToPitch(copyFromRow);
+			int timeOffset = clickCol - selectFromColumn;
+			int pitchOffset = rowToPitch(clickRow) - rowToPitch(selectFromRow);
 
 			for (NoteEvent original : notesToCopy) {
 				int newTime = original.getTime() + timeOffset;
@@ -280,12 +284,14 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 				synth.setVolume(trackNumber, rowToVolume(currentRow));
 				synth.noteOn(trackNumber, 60);
 			}
-			else if (mode == Mode.COPY) {
-				copyFromRow = currentRow;
-				copyToRow = currentRow;
-				copyFromColumn = currentColumn;
-				copyToColumn = currentColumn;
-				notesToCopy.clear();
+			else if (mode == Mode.COPY || mode == Mode.DELETE) {
+				selectFromRow = currentRow;
+				selectToRow = currentRow;
+				selectFromColumn = currentColumn;
+				selectToColumn = currentColumn;
+				if (mode == Mode.COPY) {
+					notesToCopy.clear();
+				}
 			}
 
 			repaint();
@@ -323,10 +329,10 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 			else if (mode == Mode.COPY) {
 				notesToCopy.clear();
 
-				int firstRow = Math.min(copyFromRow, copyToRow);
-				int lastRow = Math.max(copyFromRow, copyToRow);
-				int firstColumn = Math.min(copyFromColumn, copyToColumn);
-				int lastColumn = Math.max(copyFromColumn, copyToColumn);
+				int firstRow = Math.min(selectFromRow, selectToRow);
+				int lastRow = Math.max(selectFromRow, selectToRow);
+				int firstColumn = Math.min(selectFromColumn, selectToColumn);
+				int lastColumn = Math.max(selectFromColumn, selectToColumn);
 
 				for (AudioEvent audioEvent : events) {
 					if (audioEvent instanceof NoteEvent) {
@@ -341,6 +347,30 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 					}
 				}
 			}
+			else if (mode == Mode.DELETE) {
+				int firstRow = Math.min(selectFromRow, selectToRow);
+				int lastRow = Math.max(selectFromRow, selectToRow);
+				int firstColumn = Math.min(selectFromColumn, selectToColumn);
+				int lastColumn = Math.max(selectFromColumn, selectToColumn);
+
+				// Iterate backwards so removing items does not skip elements
+				for (int i = events.size() - 1; i >= 0; i--) {
+					AudioEvent audioEvent = events.get(i);
+					if (audioEvent instanceof NoteEvent) {
+						NoteEvent note = (NoteEvent) audioEvent;
+						int row = pitchToRow(note.getPitch());
+						int noteStart = note.getTime();
+						int noteEnd = note.getTime() + note.getDuration() - 1;
+
+						boolean rowInSelection = (row >= firstRow && row <= lastRow);
+						boolean colOverlapsSelection = (noteEnd >= firstColumn && noteStart <= lastColumn);
+
+						if (rowInSelection && colOverlapsSelection) {
+							events.remove(i);
+						}
+					}
+				}
+			}
 
 			drawing = false;
 			repaint();
@@ -348,7 +378,7 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 	}
 
 	/**
-	 * Responds when the mouse is dragged to adjust note duration/pitch, volume, or copy bounds.
+	 * Responds when the mouse is dragged to adjust note duration/pitch, volume, or selection bounds.
 	 *
 	 * @param e the mouse event
 	 */
@@ -375,9 +405,9 @@ public class TrackEditor extends JPanel implements MouseListener, MouseMotionLis
 				currentRow = mouseRow;
 			}
 		}
-		else if (mode == Mode.COPY) {
-			copyToRow = mouseRow;
-			copyToColumn = mouseCol;
+		else if (mode == Mode.COPY || mode == Mode.DELETE) {
+			selectToRow = mouseRow;
+			selectToColumn = mouseCol;
 		}
 
 		repaint();
