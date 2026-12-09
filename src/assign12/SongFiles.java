@@ -13,7 +13,7 @@ import java.util.Scanner;
 import javax.swing.JOptionPane;
 
 /**
- * Utility class with static methods to save and load .song files,
+ * Utility class with static methods to save, load .song files,
  * remove duplicate events, and sort events in chronological order.
  *
  * @author CS 1420 course staff and Meghaj Rampure
@@ -22,8 +22,7 @@ import javax.swing.JOptionPane;
 public class SongFiles {
 
     /**
-     * Comparator that orders AudioEvents chronologically by execution time
-     * (smallest time first), breaking ties with AudioEvent's compareTo method.
+     * Comparator that orders AudioEvents chronologically
      */
     public static class ChronologicalOrder implements Comparator<AudioEvent> {
 
@@ -47,7 +46,7 @@ public class SongFiles {
     }
 
     /**
-     * Creates and returns a new list of AudioEvents with duplicate events removed.
+     * Creates and returns a new list of AudioEvents
      * Does not modify the original input list.
      *
      * @param events the original list of AudioEvents
@@ -111,7 +110,7 @@ public class SongFiles {
         }
         catch (IOException e) {
             JOptionPane.showMessageDialog(null,
-                    "Could not save the file. Please check the file location.",
+                    "Couldn't  save the file. Please check the file location.",
                     "Save Error", JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -156,6 +155,8 @@ public class SongFiles {
                     AudioEvent event = readSingleEvent(input, trackNumber);
                     track.add(event);
                 }
+
+                Collections.sort(track);
             }
 
             input.close();
@@ -167,17 +168,8 @@ public class SongFiles {
         }
     }
 
-    //////////////////////////////////////////////////////////////////////
     // Private helper methods
-    //////////////////////////////////////////////////////////////////////
 
-    /**
-     * Checks whether an event already exists in the list of events at the same time.
-     *
-     * @param listAtTime list of events at the same timestamp
-     * @param candidate  the event to check for duplication
-     * @return true if a duplicate is found, false otherwise
-     */
     private static boolean isDuplicate(ArrayList<AudioEvent> listAtTime, AudioEvent candidate) {
         for (int i = 0; i < listAtTime.size(); i++) {
             AudioEvent existing = listAtTime.get(i);
@@ -198,13 +190,6 @@ public class SongFiles {
         return false;
     }
 
-    /**
-     * Writes one AudioEvent (4 lines) to the file using the given FileWriter.
-     *
-     * @param writer the open FileWriter
-     * @param event  the AudioEvent to write
-     * @throws IOException if writing fails
-     */
     private static void writeSingleEvent(FileWriter writer, AudioEvent event) throws IOException {
         if (event instanceof NoteEvent) {
             NoteEvent note = (NoteEvent) event;
@@ -222,14 +207,6 @@ public class SongFiles {
         }
     }
 
-    /**
-     * Reads one AudioEvent (4 lines) from the Scanner and constructs it.
-     *
-     * @param input       the open Scanner
-     * @param trackNumber the track number for the event
-     * @return the constructed NoteEvent or VolumeEvent
-     * @throws InputMismatchException if the event type is invalid
-     */
     private static AudioEvent readSingleEvent(Scanner input, int trackNumber) {
         String type = input.next();
         int time = input.nextInt();
