@@ -1,17 +1,34 @@
 package assign12;
 
-import javax.swing.*;
-import javax.swing.event.ChangeEvent;
-import javax.swing.event.ChangeListener;
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.io.File;
+
+import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
+import javax.swing.JPanel;
+import javax.swing.JSlider;
+import javax.swing.JSpinner;
+import javax.swing.JTabbedPane;
+import javax.swing.JToggleButton;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
  * The main window for the SoundSketcher application.
+ * Displays playback controls, track tabs, and a File menu for saving and loading .song files.
  *
  * @author Meghaj Rampure
- * @version Dec 3, 2026
+ * @version Dec 8, 2026
  */
 public class SoundSketcherFrame extends JFrame
         implements ActionListener, ChangeListener {
@@ -28,9 +45,12 @@ public class SoundSketcherFrame extends JFrame
     private JSpinner lengthSpinner;
     private JTabbedPane tabbedPane;
 
+    private JMenuItem saveItem;
+    private JMenuItem loadItem;
+
     /**
      * Constructs the main window for the application.
-     * Initializes the song, track panels, and GUI components.
+     * Initializes the menu bar, song, track panels, and GUI components.
      */
     public SoundSketcherFrame() {
         song = new Song(DEFAULT_TEMPO, DEFAULT_SONG_LENGTH);
@@ -40,6 +60,21 @@ public class SoundSketcherFrame extends JFrame
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setPreferredSize(new Dimension(800, 800));
         setLayout(new BorderLayout());
+
+        // Set up the File menu bar for saving and loading .song files.
+        JMenuBar menuBar = new JMenuBar();
+        JMenu fileMenu = new JMenu("File");
+
+        saveItem = new JMenuItem("Save");
+        saveItem.addActionListener(this);
+        fileMenu.add(saveItem);
+
+        loadItem = new JMenuItem("Load");
+        loadItem.addActionListener(this);
+        fileMenu.add(loadItem);
+
+        menuBar.add(fileMenu);
+        setJMenuBar(menuBar);
 
         JPanel controlsPanel = new JPanel(new FlowLayout());
 
@@ -95,7 +130,22 @@ public class SoundSketcherFrame extends JFrame
     }
 
     /**
-     * Handles Play/Pause and Loop toggle button clicks.
+     * Adjusts the tempo slider bounds if needed and updates its value.
+     *
+     * @param newTempo the tempo value to set on the slider
+     */
+    private void setTempoSlider(int newTempo) {
+        if (newTempo < tempoSlider.getMinimum()) {
+            tempoSlider.setMinimum(newTempo);
+        }
+        else if (newTempo > tempoSlider.getMaximum()) {
+            tempoSlider.setMaximum(newTempo);
+        }
+        tempoSlider.setValue(newTempo);
+    }
+
+    /**
+     * Handles Play/Pause, Loop toggle button clicks, and File Save/Load menu selections.
      *
      * @param event the action event
      */
@@ -117,6 +167,36 @@ public class SoundSketcherFrame extends JFrame
             } else {
                 song.enableLoop(false);
                 loopButton.setText("Loop: Off");
+            }
+        }
+        else if (event.getSource() == saveItem) {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setFileFilter(new FileNameExtensionFilter("Song files", "song"));
+
+            if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+                File selectedFile = chooser.getSelectedFile();
+                if (!selectedFile.getName().endsWith(".song")) {
+                    selectedFile = new File(selectedFile.getAbsolutePath() + ".song");
+                }
+                SongFiles.writeFile(selectedFile, song);
+            }
+        }
+        else if (event.getSource() == loadItem) {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setFileFilter(new FileNameExtensionFilter("Song files", "song"));
+
+            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+                SongFiles.readFile(chooser.getSelectedFile(), song);
+
+                setTempoSlider(song.getTempo());
+                lengthSpinner.setValue(song.getSongLength());
+
+                for (int i = 0; i < trackPanels.length; i++) {
+                    trackPanels[i].setSongLength(song.getSongLength());
+                    trackPanels[i].setInstrument(song.getSynthesizer().getInstrument(i));
+                }
+
+                repaint();
             }
         }
     }

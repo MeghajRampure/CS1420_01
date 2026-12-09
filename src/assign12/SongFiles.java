@@ -13,8 +13,8 @@ import java.util.Scanner;
 import javax.swing.JOptionPane;
 
 /**
- * Utility class containing static methods for reading and writing .song files,
- * filtering duplicate AudioEvents, and sorting events chronologically.
+ * Utility class with static methods to save and load .song files,
+ * remove duplicate events, and sort events in chronological order.
  *
  * @author CS 1420 course staff and Meghaj Rampure
  * @version Dec 8, 2026
@@ -22,14 +22,13 @@ import javax.swing.JOptionPane;
 public class SongFiles {
 
     /**
-     * Comparator that orders AudioEvents chronologically by execution time,
-     * breaking ties using the natural ordering of AudioEvents.
+     * Comparator that orders AudioEvents chronologically by execution time
+     * (smallest time first), breaking ties with AudioEvent's compareTo method.
      */
     public static class ChronologicalOrder implements Comparator<AudioEvent> {
 
         /**
-         * Compares two AudioEvents by time from least to greatest, breaking ties
-         * with AudioEvent's natural compareTo ordering.
+         * Compares two AudioEvents by time from least to greatest.
          *
          * @param first  the first AudioEvent
          * @param second the second AudioEvent
@@ -37,76 +36,82 @@ public class SongFiles {
          */
         @Override
         public int compare(AudioEvent first, AudioEvent second) {
-            int timeDiff = first.getTime() - second.getTime();
-            if (timeDiff != 0) {
-                return timeDiff;
+            if (first.getTime() < second.getTime()) {
+                return -1;
+            }
+            if (first.getTime() > second.getTime()) {
+                return 1;
             }
             return first.compareTo(second);
         }
     }
 
     /**
-     * Creates a new list of AudioEvents with duplicate NoteEvents (same pitch and
-     * time) and duplicate VolumeEvents (same time) removed, without modifying
-     * the input list.
+     * Creates and returns a new list of AudioEvents with duplicate events removed.
+     * Does not modify the original input list.
      *
-     * @param events the input list of AudioEvents
-     * @return a new ArrayList containing unique AudioEvents
+     * @param events the original list of AudioEvents
+     * @return a new ArrayList containing no duplicate events
      */
     public static ArrayList<AudioEvent> filterEvents(ArrayList<AudioEvent> events) {
-        ArrayList<AudioEvent> uniqueEvents = new ArrayList<AudioEvent>();
-        HashMap<Integer, ArrayList<AudioEvent>> eventsByTime = new HashMap<Integer, ArrayList<AudioEvent>>();
+        ArrayList<AudioEvent> result = new ArrayList<AudioEvent>();
+        HashMap<Integer, ArrayList<AudioEvent>> map = new HashMap<Integer, ArrayList<AudioEvent>>();
 
-        for (AudioEvent event : events) {
-            int time = event.getTime();
-            ArrayList<AudioEvent> eventsAtTime = eventsByTime.get(time);
+        for (int i = 0; i < events.size(); i++) {
+            AudioEvent current = events.get(i);
+            int time = current.getTime();
 
-            if (eventsAtTime == null) {
-                eventsAtTime = new ArrayList<AudioEvent>();
-                eventsAtTime.add(event);
-                eventsByTime.put(time, eventsAtTime);
-                uniqueEvents.add(event);
+            ArrayList<AudioEvent> listAtTime = map.get(time);
+
+            if (listAtTime == null) {
+                listAtTime = new ArrayList<AudioEvent>();
+                listAtTime.add(current);
+                map.put(time, listAtTime);
+                result.add(current);
             }
-            else if (!containsDuplicate(eventsAtTime, event)) {
-                eventsAtTime.add(event);
-                uniqueEvents.add(event);
+            else {
+                if (!isDuplicate(listAtTime, current)) {
+                    listAtTime.add(current);
+                    result.add(current);
+                }
             }
         }
 
-        return uniqueEvents;
+        return result;
     }
 
     /**
      * Writes a Song to a .song file in chronological order with duplicates removed.
      *
-     * @param file the destination file
-     * @param song the song to save
+     * @param file the destination .song file
+     * @param song the Song object to save
      */
     public static void writeFile(File file, Song song) {
-        try (FileWriter writer = new FileWriter(file)) {
-            StringBuilder output = new StringBuilder();
-            output.append(song.getTempo()).append("\n");
-            output.append(song.getSongLength()).append("\n");
+        try {
+            FileWriter writer = new FileWriter(file);
+
+            writer.write(song.getTempo() + "\n");
+            writer.write(song.getSongLength() + "\n");
 
             for (int trackNumber = 0; trackNumber < 10; trackNumber++) {
-                ArrayList<AudioEvent> events = filterEvents(song.getTrack(trackNumber));
-                Collections.sort(events, new ChronologicalOrder());
+                ArrayList<AudioEvent> cleanEvents = filterEvents(song.getTrack(trackNumber));
+                Collections.sort(cleanEvents, new ChronologicalOrder());
 
-                output.append("track").append(trackNumber).append("\n");
-                output.append(trackNumber).append("\n");
-                output.append(song.getInstrument(trackNumber)).append("\n");
-                output.append(events.size()).append("\n");
+                writer.write("track" + trackNumber + "\n");
+                writer.write(trackNumber + "\n");
+                writer.write(song.getSynthesizer().getInstrument(trackNumber) + "\n");
+                writer.write(cleanEvents.size() + "\n");
 
-                for (AudioEvent event : events) {
-                    output.append(eventToText(event));
+                for (int i = 0; i < cleanEvents.size(); i++) {
+                    writeSingleEvent(writer, cleanEvents.get(i));
                 }
             }
 
-            writer.write(output.toString());
+            writer.close();
         }
-        catch (IOException exception) {
+        catch (IOException e) {
             JOptionPane.showMessageDialog(null,
-                    "The song could not be saved. Please check the file location.",
+                    "Could not save the file. Please check the file location.",
                     "Save Error", JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -118,40 +123,46 @@ public class SongFiles {
      * @param song the Song object to populate
      */
     public static void readFile(File file, Song song) {
-        try (Scanner input = new Scanner(file)) {
+        try {
+            Scanner input = new Scanner(file);
+
             int tempo = input.nextInt();
             int songLength = input.nextInt();
-
             song.setTempo(tempo);
             song.setSongLength(songLength);
 
             for (int trackNumber = 0; trackNumber < 10; trackNumber++) {
-                String trackLabel = input.next();
-                if (!trackLabel.equals("track" + trackNumber)) {
+                String label = input.next();
+                if (!label.equals("track" + trackNumber)) {
+                    input.close();
                     throw new InputMismatchException();
                 }
 
-                int fileTrackNumber = input.nextInt();
-                if (fileTrackNumber != trackNumber) {
+                int fileTrackNum = input.nextInt();
+                if (fileTrackNum != trackNumber) {
+                    input.close();
                     throw new InputMismatchException();
                 }
 
                 int instrument = input.nextInt();
-                int numberOfEvents = input.nextInt();
+                int eventCount = input.nextInt();
 
-                song.setInstrument(trackNumber, instrument);
+                song.getSynthesizer().setInstrument(trackNumber, instrument);
 
                 ArrayList<AudioEvent> track = song.getTrack(trackNumber);
                 track.clear();
 
-                for (int eventIndex = 0; eventIndex < numberOfEvents; eventIndex++) {
-                    track.add(readNextEvent(input, trackNumber));
+                for (int i = 0; i < eventCount; i++) {
+                    AudioEvent event = readSingleEvent(input, trackNumber);
+                    track.add(event);
                 }
             }
+
+            input.close();
         }
-        catch (IOException | InputMismatchException | IllegalStateException exception) {
+        catch (IOException | InputMismatchException | IllegalStateException e) {
             JOptionPane.showMessageDialog(null,
-                    "This song file could not be loaded. Make sure it is a valid .song file.",
+                    "Could not load the file. Make sure it is a valid .song file.",
                     "Load Error", JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -161,20 +172,20 @@ public class SongFiles {
     //////////////////////////////////////////////////////////////////////
 
     /**
-     * Checks whether a list of events occurring at the same time already contains
-     * a duplicate of the candidate event.
+     * Checks whether an event already exists in the list of events at the same time.
      *
-     * @param eventsAtTime list of events at the same timestamp
-     * @param candidate    the event to check for duplication
-     * @return true if a duplicate exists in the list, false otherwise
+     * @param listAtTime list of events at the same timestamp
+     * @param candidate  the event to check for duplication
+     * @return true if a duplicate is found, false otherwise
      */
-    private static boolean containsDuplicate(ArrayList<AudioEvent> eventsAtTime, AudioEvent candidate) {
-        for (AudioEvent existing : eventsAtTime) {
+    private static boolean isDuplicate(ArrayList<AudioEvent> listAtTime, AudioEvent candidate) {
+        for (int i = 0; i < listAtTime.size(); i++) {
+            AudioEvent existing = listAtTime.get(i);
+
             if (candidate instanceof NoteEvent && existing instanceof NoteEvent) {
-                NoteEvent candidateNote = (NoteEvent) candidate;
-                NoteEvent existingNote = (NoteEvent) existing;
-                if (candidateNote.getPitch() == existingNote.getPitch()
-                        && candidateNote.getTime() == existingNote.getTime()) {
+                NoteEvent note1 = (NoteEvent) candidate;
+                NoteEvent note2 = (NoteEvent) existing;
+                if (note1.getPitch() == note2.getPitch() && note1.getTime() == note2.getTime()) {
                     return true;
                 }
             }
@@ -188,49 +199,47 @@ public class SongFiles {
     }
 
     /**
-     * Formats a single AudioEvent into its 4-line .song text representation.
+     * Writes one AudioEvent (4 lines) to the file using the given FileWriter.
      *
-     * @param event the AudioEvent to format
-     * @return formatted multi-line String ending with a newline
+     * @param writer the open FileWriter
+     * @param event  the AudioEvent to write
+     * @throws IOException if writing fails
      */
-    private static String eventToText(AudioEvent event) {
-        StringBuilder sb = new StringBuilder();
+    private static void writeSingleEvent(FileWriter writer, AudioEvent event) throws IOException {
         if (event instanceof NoteEvent) {
             NoteEvent note = (NoteEvent) event;
-            sb.append("note\n");
-            sb.append(note.getTime()).append("\n");
-            sb.append(note.getDuration()).append("\n");
-            sb.append(note.getPitch()).append("\n");
+            writer.write("note\n");
+            writer.write(note.getTime() + "\n");
+            writer.write(note.getDuration() + "\n");
+            writer.write(note.getPitch() + "\n");
         }
         else if (event instanceof VolumeEvent) {
             VolumeEvent volume = (VolumeEvent) event;
-            sb.append("volume\n");
-            sb.append(volume.getTime()).append("\n");
-            sb.append(volume.getValue()).append("\n");
-            sb.append("0\n");
+            writer.write("volume\n");
+            writer.write(volume.getTime() + "\n");
+            writer.write(volume.getValue() + "\n");
+            writer.write("0\n");
         }
-        return sb.toString();
     }
 
     /**
-     * Reads one 4-line AudioEvent block from the Scanner and constructs the
-     * corresponding NoteEvent or VolumeEvent.
+     * Reads one AudioEvent (4 lines) from the Scanner and constructs it.
      *
-     * @param input       the Scanner positioned at the event type token
-     * @param trackNumber the track number for the constructed event
-     * @return the parsed AudioEvent
-     * @throws InputMismatchException if the event type is neither "note" nor "volume"
+     * @param input       the open Scanner
+     * @param trackNumber the track number for the event
+     * @return the constructed NoteEvent or VolumeEvent
+     * @throws InputMismatchException if the event type is invalid
      */
-    private static AudioEvent readNextEvent(Scanner input, int trackNumber) {
-        String eventType = input.next();
+    private static AudioEvent readSingleEvent(Scanner input, int trackNumber) {
+        String type = input.next();
         int time = input.nextInt();
         int value = input.nextInt();
         int pitch = input.nextInt();
 
-        if (eventType.equals("note")) {
+        if (type.equals("note")) {
             return new NoteEvent(time, trackNumber, value, pitch);
         }
-        else if (eventType.equals("volume")) {
+        else if (type.equals("volume")) {
             return new VolumeEvent(time, trackNumber, value);
         }
         else {
